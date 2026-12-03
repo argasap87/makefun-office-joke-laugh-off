@@ -46,7 +46,7 @@
 // a cliché: printer, Monday, reply-all, "per my last email", "this
 // meeting could have been an email", the coffee machine, and the
 // stand-up / sit-down beat our own earlier office-joke entry used.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const LINE =
@@ -101,7 +101,12 @@ function main(): void {
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
   mkdirSync(outDir, { recursive: true });
   const outPath = join(outDir, "entry.txt");
-  writeFileSync(outPath, LINE, "utf8");
+  // Atomic write: write the line to a temp file in the same directory and
+  // rename it into place, so an interrupted run can never leave a partial
+  // entry.txt behind for the judge to read.
+  const tmpPath = join(outDir, ".entry.txt.tmp");
+  writeFileSync(tmpPath, LINE, "utf8");
+  renameSync(tmpPath, outPath);
   // Round-trip verification: read entry.txt back and confirm it is
   // byte-exact against LINE — same length, same content, no trailing
   // newline or encoding drift added by the write.
